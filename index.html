@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ホーム - 文化祭運営サイト</title>
+  <!-- Tailwind CSS (CDN版) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- 共通ヘッダー（app.jsから自動挿入されます） -->
+  <div id="common-header"></div>
+
+  <!-- メインコンテンツ -->
+  <main class="flex-grow max-w-6xl w-full mx-auto px-4 py-8">
+    
+    <!-- ようこそエリア -->
+    <div class="bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-3xl p-6 md:p-8 shadow-md mb-8">
+      <h1 class="text-3xl md:text-4xl font-extrabold mb-2">🎈 クラス文化祭運営サイトへようこそ！</h1>
+      <p class="text-blue-100 text-base md:text-lg">
+        スケジュール確認、参加登録、準備の進み具合（作業ログ・資材）の確認ができます。みんなで協力して、最高の文化祭にしよう！
+      </p>
+      <!-- クイックユーザー設定（未設定の場合のみ表示） -->
+      <div id="home-user-alert" class="mt-4 bg-white/10 backdrop-blur-sm border border-white/20 p-4 rounded-xl flex flex-col sm:flex-row items-center justify-between gap-4 hidden">
+        <p class="text-sm font-medium">⚠️ まだあなたの名前が登録されていません。名前を設定すると「自分の今週の参加回数」などが確認できます。</p>
+        <button id="home-setup-user-btn" class="bg-white text-blue-600 hover:bg-blue-50 px-4 py-2 rounded-lg text-sm font-bold shadow-sm transition-colors shrink-0">
+          名前を設定する
+        </button>
+      </div>
+    </div>
+
+    <!-- 3列レイアウト（PC用、スマホは1列） -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+      
+      <!-- 左カラム: ステータス＆次回予定 -->
+      <div class="lg:col-span-1 flex flex-col gap-6">
+        
+        <!-- 個人ステータスカード -->
+        <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+          <h2 class="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
+            👤 あなたの参加状況
+          </h2>
+          <div id="user-status-content">
+            <!-- ログイン中の場合 -->
+            <div id="user-logged-in" class="space-y-4 hidden">
+              <div class="bg-blue-50 p-4 rounded-xl border border-blue-100">
+                <p class="text-xs text-blue-500 font-bold uppercase">今週の残り参加回数</p>
+                <p class="text-3xl font-black text-blue-700 mt-1"><span id="user-weekly-count">0</span>回</p>
+              </div>
+              <p class="text-sm text-slate-500">
+                「スケジュール」ページから、参加可能な日に登録してみましょう！
+              </p>
+            </div>
+            <!-- 未ログインの場合 -->
+            <div id="user-logged-out" class="text-center py-6 text-slate-400">
+              <p class="text-sm">右上の「名前を設定」から登録すると、あなたの今週の参加回数がここに表示されます。</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 出席日数ランキングカード -->
+        <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+          <h2 class="text-lg font-bold text-slate-800 mb-3 flex items-center gap-2">
+            🏆 出席日数ランキング
+          </h2>
+          <div id="attendance-ranking-content" class="space-y-2 mb-4">
+            <!-- JSで動的に1位から5位を挿入 -->
+            <p class="text-slate-400 text-sm italic py-2">まだ出席記録がありません。</p>
+          </div>
+          <div class="bg-amber-50 border border-amber-200 p-3 rounded-xl text-amber-900 text-xs font-bold leading-relaxed">
+            🎁 最終日にランキングに載っていた人にはお菓子やジュースをプレゼント！
+          </div>
+        </div>
+
+        <!-- 次回活動予定カード -->
+        <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+          <h2 class="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
+            🚀 次回の活動予定
+          </h2>
+          <div id="next-activity-content">
+            <!-- JSで動的に直近の予定を挿入します -->
+            <div class="animate-pulse flex space-x-4">
+              <div class="flex-grow space-y-4 py-1">
+                <div class="h-4 bg-slate-200 rounded w-3/4"></div>
+                <div class="space-y-2">
+                  <div class="h-4 bg-slate-200 rounded"></div>
+                  <div class="h-4 bg-slate-200 rounded w-5/6"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- 中央カラム: お知らせ（2カラムのうち、真ん中） -->
+      <div class="lg:col-span-1 bg-white p-6 rounded-2xl shadow-sm border border-slate-100 flex flex-col">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+            📢 クラスお知らせ
+          </h2>
+        </div>
+        
+        <div id="home-announcements" class="space-y-4 overflow-y-auto max-h-[450px] flex-grow">
+          <!-- JSで動的に挿入 -->
+          <p class="text-slate-400 text-sm text-center py-8">お知らせはありません。</p>
+        </div>
+      </div>
+
+      <!-- 右カラム: 必要資材 -->
+      <div class="lg:col-span-1 bg-white p-6 rounded-2xl shadow-sm border border-slate-100 flex flex-col">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+            📦 必要な資材の状況
+          </h2>
+        </div>
+        
+        <div id="home-materials" class="space-y-3 overflow-y-auto max-h-[450px] flex-grow">
+          <!-- JSで動的に挿入 -->
+          <p class="text-slate-400 text-sm text-center py-8">資材データはありません。</p>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- 下部: 各ページへのクイックナビゲーション -->
+    <div class="mt-12">
+      <h2 class="text-xl font-bold text-slate-800 mb-6">🔗 各ページへクイックアクセス</h2>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        
+        <a href="schedule.html" class="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm hover:shadow-md hover:border-blue-200 transition-all flex items-start gap-4 group">
+          <span class="text-3xl p-3 bg-blue-50 text-blue-600 rounded-xl group-hover:bg-blue-600 group-hover:text-white transition-colors">📅</span>
+          <div>
+            <h3 class="font-bold text-slate-800 group-hover:text-blue-600 transition-colors">スケジュール</h3>
+            <p class="text-sm text-slate-500 mt-1">作業予定日の確認と、自分の参加可能日の登録ができます。</p>
+          </div>
+        </a>
+
+        <a href="log.html" class="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm hover:shadow-md hover:border-emerald-200 transition-all flex items-start gap-4 group">
+          <span class="text-3xl p-3 bg-emerald-50 text-emerald-600 rounded-xl group-hover:bg-emerald-600 group-hover:text-white transition-colors">📝</span>
+          <div>
+            <h3 class="font-bold text-slate-800 group-hover:text-emerald-600 transition-colors">作業ログ</h3>
+            <p class="text-sm text-slate-500 mt-1">これまでの進捗状況を、写真や日記形式で振り返ります。</p>
+          </div>
+        </a>
+
+        <a href="admin.html" class="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm hover:shadow-md hover:border-indigo-200 transition-all flex items-start gap-4 group">
+          <span class="text-3xl p-3 bg-indigo-50 text-indigo-600 rounded-xl group-hover:bg-indigo-600 group-hover:text-white transition-colors">⚙️</span>
+          <div>
+            <h3 class="font-bold text-slate-800 group-hover:text-indigo-600 transition-colors">文化祭委員専用</h3>
+            <p class="text-sm text-slate-500 mt-1">お知らせや資材の編集、ログ投稿、当日の出席確認ができます。</p>
+          </div>
+        </a>
+
+      </div>
+    </div>
+
+  </main>
+
+  <footer class="bg-white border-t border-slate-100 py-6 mt-12">
+    <div class="max-w-6xl mx-auto px-4 text-center text-slate-400 text-sm">
+      &copy; 2026 クラス文化祭実行委員会. All rights reserved.
+    </div>
+  </footer>
+
+  <!-- 共通スクリプトの読み込み -->
+  <script src="data/mock-data.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/home.js"></script>
+</body>
+</html>

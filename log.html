@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>作業ログ - 文化祭運営サイト</title>
+  <!-- Tailwind CSS (CDN版) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- 共通ヘッダー（app.jsから自動挿入されます） -->
+  <div id="common-header"></div>
+
+  <!-- メインコンテンツ -->
+  <main class="flex-grow max-w-6xl w-full mx-auto px-4 py-8">
+    <div class="mb-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+      <div>
+        <h1 class="text-3xl font-bold text-slate-900 flex items-center gap-2">
+          📝 作業ログ（活動記録）
+        </h1>
+        <p class="text-slate-500 mt-2">これまでの準備の様子や、進捗状況を日記形式で確認できます。</p>
+      </div>
+      <!-- 委員専用ページへの誘導（投稿は委員専用ページで行うため） -->
+      <a href="admin.html?tab=log" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-5 py-2.5 rounded-xl shadow-sm transition-colors text-sm shrink-0">
+        ✍ ログを投稿・編集する
+      </a>
+    </div>
+
+    <!-- 2カラムレイアウト（PC用、スマホは1カラム） -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+      
+      <!-- メインエリア: ログ一覧 (左側 8カラム) -->
+      <div class="lg:col-span-8 space-y-8" id="log-list-container">
+        <!-- JSで動的にログカードを生成します -->
+        <div class="animate-pulse flex space-x-4 bg-white p-6 rounded-2xl border">
+          <div class="flex-grow space-y-4 py-1">
+            <div class="h-4 bg-slate-200 rounded w-1/4"></div>
+            <div class="h-6 bg-slate-200 rounded w-3/4"></div>
+            <div class="space-y-2">
+              <div class="h-4 bg-slate-200 rounded"></div>
+              <div class="h-4 bg-slate-200 rounded w-5/6"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- サイドバー: 次回予定＆進捗まとめ (右側 4カラム) -->
+      <div class="lg:col-span-4 flex flex-col gap-6">
+        
+        <!-- 次回の作業予定カード -->
+        <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+          <h2 class="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
+            📅 次回の予定
+          </h2>
+          <div id="log-sidebar-next-schedule" class="bg-amber-50 border border-amber-100 p-4 rounded-xl text-amber-800">
+            <!-- JSで動的に最新ログから次回予定を抽出して表示 -->
+            <p class="text-sm font-semibold">読み込み中...</p>
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+  </main>
+
+  <footer class="bg-white border-t border-slate-100 py-6 mt-12">
+    <div class="max-w-6xl mx-auto px-4 text-center text-slate-400 text-sm">
+      &copy; 2026 クラス文化祭実行委員会. All rights reserved.
+    </div>
+  </footer>
+
+  <!-- 共通スクリプトの読み込み -->
+  <script src="data/mock-data.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/log.js"></script>
+</body>
+</html>

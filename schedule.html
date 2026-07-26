@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>スケジュール - 文化祭運営サイト</title>
+  <!-- Tailwind CSS (CDN版) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- 共通ヘッダー（app.jsから自動挿入されます） -->
+  <div id="common-header"></div>
+
+  <!-- メインコンテンツ -->
+  <main class="flex-grow max-w-6xl w-full mx-auto px-4 py-8">
+    <div class="mb-6">
+      <h1 class="text-3xl font-bold text-slate-900 flex items-center gap-2">
+        📅 スケジュール管理
+      </h1>
+      <p class="text-slate-500 mt-2">作業予定日の確認と、自分の参加可能日の登録ができます。</p>
+    </div>
+
+    <!-- カレンダーと詳細エリアの2カラムレイアウト（PC用、スマホは1カラム） -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+      
+      <!-- カレンダーカード (左側 7カラム) -->
+      <div class="lg:col-span-7 bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+        <div class="flex items-center justify-between mb-6">
+          <h2 id="calendar-month-year" class="text-xl font-bold text-slate-800">2026年 7月</h2>
+          <div class="flex space-x-2">
+            <button id="prev-month" class="p-2 hover:bg-slate-100 rounded-lg transition-colors border border-slate-200">
+              ◀
+            </button>
+            <button id="next-month" class="p-2 hover:bg-slate-100 rounded-lg transition-colors border border-slate-200">
+              ▶
+            </button>
+          </div>
+        </div>
+
+        <!-- 曜日ヘッダー -->
+        <div class="grid grid-cols-7 text-center font-bold text-sm text-slate-500 mb-2">
+          <div class="text-red-500">日</div>
+          <div>月</div>
+          <div>火</div>
+          <div>水</div>
+          <div>木</div>
+          <div>金</div>
+          <div class="text-blue-500">土</div>
+        </div>
+
+        <!-- 日付グリッド（JSから動的生成します） -->
+        <div id="calendar-days" class="grid grid-cols-7 gap-1">
+          <!-- JSでここに日付ボタンが追加されます -->
+        </div>
+
+        <!-- 凡例 -->
+        <div class="mt-4 flex items-center gap-4 text-xs text-slate-500 border-t pt-4">
+          <div class="flex items-center gap-1">
+            <span class="w-3 h-3 bg-blue-100 border border-blue-400 rounded-full inline-block"></span>
+            <span>作業日（クリックで詳細表示）</span>
+          </div>
+          <div class="flex items-center gap-1">
+            <span class="w-3 h-3 bg-green-500 rounded-full inline-block"></span>
+            <span>自分が参加予定の日</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 活動日詳細カード (右側 5カラム) -->
+      <div class="lg:col-span-5 flex flex-col gap-6">
+        
+        <!-- 詳細表示エリア -->
+        <div id="schedule-detail" class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 flex-grow">
+          <div id="detail-placeholder" class="h-full flex flex-col items-center justify-center text-center text-slate-400 py-12">
+            <span class="text-5xl mb-4">📅</span>
+            <p class="font-medium">カレンダーの「青い日付」をクリックすると、<br>活動内容や参加登録画面が表示されます。</p>
+          </div>
+
+          <div id="detail-content" class="hidden">
+            <!-- 選択された日の日付とタイトル -->
+            <div class="border-b pb-4 mb-4">
+              <span id="detail-date" class="text-sm font-bold text-blue-600 bg-blue-50 px-2.5 py-1 rounded-full">2026/07/20</span>
+              <h3 id="detail-title" class="text-xl font-bold text-slate-800 mt-2">教室の飾り付け準備</h3>
+            </div>
+
+            <!-- 予定の基本情報 -->
+            <div class="space-y-4 mb-6">
+              <div>
+                <span class="text-xs font-semibold text-slate-400 block">⏰ 時間</span>
+                <p id="detail-time" class="text-slate-700 font-medium">13:00 - 16:00</p>
+              </div>
+              <div>
+                <span class="text-xs font-semibold text-slate-400 block">📝 作業内容</span>
+                <p id="detail-description" class="text-slate-700 whitespace-pre-wrap">黒板アートの下書きと、折り紙での装飾作りを行います。</p>
+              </div>
+              <div>
+                <span class="text-xs font-semibold text-slate-400 block">👥 目標人数 / 参加表明</span>
+                <div class="flex items-baseline gap-2 mt-1">
+                  <span class="text-lg font-bold text-slate-800">目標: <span id="detail-target-count">5</span>人</span>
+                  <span class="text-sm text-slate-500">(現在: <span id="detail-current-count" class="font-bold text-blue-600">3</span>人)</span>
+                </div>
+                <!-- ゲージバー -->
+                <div class="w-full bg-slate-100 rounded-full h-2 mt-2 overflow-hidden">
+                  <div id="detail-progress-bar" class="bg-blue-600 h-2 rounded-full" style="width: 60%"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 参加メンバー一覧 -->
+            <div class="mb-6">
+              <span class="text-xs font-semibold text-slate-400 block mb-2">🙋 参加予定のクラスメイト</span>
+              <div id="detail-attendees" class="flex flex-wrap gap-2">
+                <!-- JSでバッジを追加 -->
+              </div>
+            </div>
+
+            <!-- 参加・キャンセルボタン -->
+            <div class="border-t pt-4">
+              <button id="btn-toggle-attendance" class="w-full py-3 px-4 rounded-xl font-bold text-white shadow-sm transition-all duration-200">
+                参加登録
+              </button>
+              <p id="user-not-set-warning" class="text-xs text-red-500 text-center mt-2 hidden">
+                ※右上の「名前を設定」からお名前を入力すると、参加登録ができるようになります。
+              </p>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+  </main>
+
+  <footer class="bg-white border-t border-slate-100 py-6 mt-12">
+    <div class="max-w-6xl mx-auto px-4 text-center text-slate-400 text-sm">
+      &copy; 2026 クラス文化祭実行委員会. All rights reserved.
+    </div>
+  </footer>
+
+  <!-- 共通スクリプトの読み込み（先にモックデータ、そのあと共通JS、最後にスケジュール専用JS） -->
+  <script src="data/mock-data.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/schedule.js"></script>
+</body>
+</html>

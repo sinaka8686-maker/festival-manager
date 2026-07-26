@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>委員専用ページ - 文化祭運営サイト</title>
+  <!-- Tailwind CSS (CDN版) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- 共通ヘッダー（app.jsから自動挿入されます） -->
+  <div id="common-header"></div>
+
+  <!-- メインコンテンツ -->
+  <main class="flex-grow max-w-6xl w-full mx-auto px-4 py-8">
+    
+    <div class="mb-6">
+      <h1 class="text-3xl font-bold text-slate-900 flex items-center gap-2">
+        🛠 文化祭委員専用ページ
+      </h1>
+      <p class="text-slate-500 mt-2">お知らせ、スケジュール、作業ログ、必要資材の編集と、活動日の出席確認ができます。</p>
+    </div>
+
+    <!-- 管理画面用タブ切り替えメニュー -->
+    <div class="bg-white rounded-2xl p-2 shadow-sm border border-slate-100 mb-8 flex flex-wrap gap-1">
+      <button id="tab-btn-announcements" class="flex-grow md:flex-none px-5 py-3 rounded-xl text-sm font-bold transition-all duration-150 bg-indigo-600 text-white shadow-sm">
+        📢 お知らせ管理
+      </button>
+      <button id="tab-btn-schedules" class="flex-grow md:flex-none px-5 py-3 rounded-xl text-sm font-bold transition-all duration-150 text-slate-600 hover:bg-slate-50">
+        📅 活動日管理
+      </button>
+      <button id="tab-btn-materials" class="flex-grow md:flex-none px-5 py-3 rounded-xl text-sm font-bold transition-all duration-150 text-slate-600 hover:bg-slate-50">
+        📦 必要資材管理
+      </button>
+      <button id="tab-btn-logs" class="flex-grow md:flex-none px-5 py-3 rounded-xl text-sm font-bold transition-all duration-150 text-slate-600 hover:bg-slate-50">
+        📝 作業ログ投稿
+      </button>
+      <button id="tab-btn-attendance" class="flex-grow md:flex-none px-5 py-3 rounded-xl text-sm font-bold transition-all duration-150 text-slate-600 hover:bg-slate-50">
+        ✓ 出席確認
+      </button>
+    </div>
+
+    <!-- ========================================================== -->
+    <!-- 1. お知らせ管理セクション -->
+    <!-- ========================================================== -->
+    <section id="section-announcements" class="tab-content">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+        <!-- 投稿・編集フォーム (左側 4カラム) -->
+        <div class="lg:col-span-4 bg-white p-6 rounded-2xl shadow-sm border border-slate-100 h-fit">
+          <h2 id="announcement-form-title" class="text-lg font-bold text-slate-800 mb-4">📢 新しいお知らせを登録</h2>
+          <form id="form-announcement" class="space-y-4">
+            <input type="hidden" id="announcement-id">
+            <div>
+              <label class="text-xs font-bold text-slate-500 block mb-1">日付</label>
+              <input type="date" id="announcement-date" required class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            </div>
+            <div>
+              <label class="text-xs font-bold text-slate-500 block mb-1">タイトル</label>
+              <input type="text" id="announcement-title" required placeholder="台本を配布しました、等" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            </div>
+            <div>
+              <label class="text-xs font-bold text-slate-500 block mb-1">本文</label>
+              <textarea id="announcement-content" required rows="4" placeholder="詳細を入力してください..." class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+            </div>
+            <div class="flex items-center">
+              <input type="checkbox" id="announcement-important" class="w-4 h-4 text-indigo-600 border-slate-300 rounded focus:ring-indigo-500">
+              <label for="announcement-important" class="ml-2 text-sm font-semibold text-slate-700">最重要フラグ（赤枠・バッジ表示）</label>
+            </div>
+            <div class="pt-2 flex gap-2">
+              <button type="submit" id="btn-submit-announcement" class="flex-grow bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 px-4 rounded-xl shadow-sm transition-colors text-sm">
+                登録する
+              </button>
+              <button type="button" id="btn-cancel-announcement" class="hidden bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold py-2.5 px-4 rounded-xl transition-colors text-sm">
+                キャンセル
+              </button>
+            </div>
+          </form>
+        </div>
+        <!-- お知らせ一覧 (右側 8カラム) -->
+        <div class="lg:col-span-8 bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+          <h2 class="text-lg font-bold text-slate-800 mb-4">登録済みのお知らせ一覧</h2>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-slate-100 text-xs font-bold text-slate-400 uppercase">
+                  <th class="py-3 px-2">日付</th>
+                  <th class="py-3 px-2">タイトル</th>
+                  <th class="py-3 px-2">重要</th>
+                  <th class="py-3 px-2 text-right">操作</th>
+                </tr>
+              </thead>
+              <tbody id="table-announcements-body" class="divide-y divide-slate-50 text-sm text-slate-600">
+                <!-- JSで動的に追加 -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================== -->
+    <!-- 2. 活動日（スケジュール）管理セクション -->
+    <!-- ========================================================== -->
+    <section id="section-schedules" class="tab-content hidden">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+        <!-- 投稿・編集フォーム (左側 4カラム) -->
+        <div class="lg:col-span-4 bg-white p-6 rounded-2xl shadow-sm border border-slate-100 h-fit">
+          <h2 id="schedule-form-title" class="text-lg font-bold text-slate-800 mb-4">📅 新しい活動予定を登録</h2>
+          <form id="form-schedule" class="space-y-4">
+            <input type="hidden" id="schedule-id">
+            <div>
+              <label class="text-xs font-bold text-slate-500 block mb-1">作業日</label>
+              <input type="date" id="schedule-date" required class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            </div>
+            <div>
+              <label class="text-xs font-bold text-slate-500 block mb-1">タイトル</label>
+              <input type="text" id="schedule-title" required placeholder="看板のペンキ塗り、等" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            </div>
+            <div>
+              <label class="text-xs font-bold text-slate-500 block mb-1">時間帯</label>
+              <input type="text" id="schedule-time" required placeholder="13:00 - 15:00" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            </div>
+            <div>
+              <label class="text-xs font-bold text-slate-500 block mb-1">内容詳細</label>
+              <textarea id="schedule-description" required rows="3" placeholder="汚れてもいい服できてください、など" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+            </div>
+            <div>
+              <label class="text-xs font-bold text-slate-500 block mb-1">目標人数 (人)</label>
+              <input type="number" id="schedule-target" required min="1" placeholder="5" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            </div>
+            <div class="pt-2 flex gap-2">
+              <button type="submit" id="btn-submit-schedule" class="flex-grow bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 px-4 rounded-xl shadow-sm transition-colors text-sm">
+                登録する
+              </button>
+              <button type="button" id="btn-cancel-schedule" class="hidden bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold py-2.5 px-4 rounded-xl transition-colors text-sm">
+                キャンセル
+              </button>
+            </div>
+          </form>
+        </div>
+        <!-- 予定一覧 (右側 8カラム) -->
+        <div class="lg:col-span-8 bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+          <h2 class="text-lg font-bold text-slate-800 mb-4">登録済みの活動日一覧</h2>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-slate-100 text-xs font-bold text-slate-400 uppercase">
+                  <th class="py-3 px-2">日付</th>
+                  <th class="py-3 px-2">タイトル</th>
+                  <th class="py-3 px-2">時間</th>
+                  <th class="py-3 px-2">目標</th>
+                  <th class="py-3 px-2 text-right">操作</th>
+                </tr>
+              </thead>
+              <tbody id="table-schedules-body" class="divide-y divide-slate-50 text-sm text-slate-600">
+                <!-- JSで動的に追加 -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================== -->
+    <!-- 3. 必要資材管理セクション -->
+    <!-- ========================================================== -->
+    <section id="section-materials" class="tab-content hidden">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+        <!-- 投稿・編集フォーム (左側 4カラム) -->
+        <div class="lg:col-span-4 bg-white p-6 rounded-2xl shadow-sm border border-slate-100 h-fit">
+          <h2 id="material-form-title" class="text-lg font-bold text-slate-800 mb-4">📦 資材を新しく登録</h2>
+          <form id="form-material" class="space-y-4">
+            <input type="hidden" id="material-id">
+            <div>
+              <label class="text-xs font-bold text-slate-500 block mb-1">資材名</label>
+              <input type="text" id="material-name" required placeholder="大きな段ボール、等" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+              <div>
+                <label class="text-xs font-bold text-slate-500 block mb-1">必要数</label>
+                <input type="number" id="material-needed" required min="1" placeholder="10" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              </div>
+              <div>
+                <label class="text-xs font-bold text-slate-500 block mb-1">現在の保有数</label>
+                <input type="number" id="material-current" required min="0" placeholder="0" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              </div>
+            </div>
+            <div>
+              <label class="text-xs font-bold text-slate-500 block mb-1">ステータス</label>
+              <select id="material-status" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white">
+                <option value="不足">不足（調達中）</option>
+                <option value="十分">十分（調達完了）</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-xs font-bold text-slate-500 block mb-1">調達担当者</label>
+              <input type="text" id="material-assignee" placeholder="佐藤花子、など" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            </div>
+            <div class="pt-2 flex gap-2">
+              <button type="submit" id="btn-submit-material" class="flex-grow bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 px-4 rounded-xl shadow-sm transition-colors text-sm">
+                登録する
+              </button>
+              <button type="button" id="btn-cancel-material" class="hidden bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold py-2.5 px-4 rounded-xl transition-colors text-sm">
+                キャンセル
+              </button>
+            </div>
+          </form>
+        </div>
+        <!-- 資材一覧 (右側 8カラム) -->
+        <div class="lg:col-span-8 bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+          <h2 class="text-lg font-bold text-slate-800 mb-4">登録済みの資材一覧</h2>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-slate-100 text-xs font-bold text-slate-400 uppercase">
+                  <th class="py-3 px-2">資材名</th>
+                  <th class="py-3 px-2">必要数</th>
+                  <th class="py-3 px-2">現在</th>
+                  <th class="py-3 px-2">ステータス</th>
+                  <th class="py-3 px-2">担当者</th>
+                  <th class="py-3 px-2 text-right">操作</th>
+                </tr>
+              </thead>
+              <tbody id="table-materials-body" class="divide-y divide-slate-50 text-sm text-slate-600">
+                <!-- JSで動的に追加 -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================== -->
+    <!-- 4. 作業ログ管理セクション -->
+    <!-- ========================================================== -->
+    <section id="section-logs" class="tab-content hidden">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+        <!-- 投稿・編集フォーム (左側 5カラム) -->
+        <div class="lg:col-span-5 bg-white p-6 rounded-2xl shadow-sm border border-slate-100 h-fit">
+          <h2 id="log-form-title" class="text-lg font-bold text-slate-800 mb-4">✍ 作業ログを投稿する</h2>
+          <form id="form-log" class="space-y-4">
+            <input type="hidden" id="log-id">
+            <div>
+              <label class="text-xs font-bold text-slate-500 block mb-1">活動日</label>
+              <input type="date" id="log-date" required class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            </div>
+            <div>
+              <label class="text-xs font-bold text-slate-500 block mb-1">タイトル</label>
+              <input type="text" id="log-title" required placeholder="教室の黒板アート完成！など" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            </div>
+            <div>
+              <label class="text-xs font-bold text-slate-500 block mb-1">活動内容日記</label>
+              <textarea id="log-content" required rows="5" placeholder="今日の活動成果や発見を日記で書きましょう..." class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+            </div>
+            <div>
+              <label class="text-xs font-bold text-slate-500 block mb-1">次回作業予定の告知</label>
+              <input type="text" id="log-next-schedule" placeholder="次回：7月25日は看板塗りを行います！" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            </div>
+            <div>
+              <label class="text-xs font-bold text-slate-500 block mb-1">📸 写真を添付 (JPG/PNG)</label>
+              <input type="file" id="log-image-input" accept="image/*" class="w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100">
+              <div id="log-image-preview-container" class="mt-2 hidden">
+                <p class="text-xxs text-slate-400">プレビュー：</p>
+                <img id="log-image-preview" src="" class="mt-1 max-h-40 rounded-lg border">
+                <button type="button" id="btn-remove-preview-image" class="mt-1 text-xs text-rose-500 hover:underline">画像を削除する</button>
+              </div>
+            </div>
+            <div class="pt-2 flex gap-2">
+              <button type="submit" id="btn-submit-log" class="flex-grow bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 px-4 rounded-xl shadow-sm transition-colors text-sm">
+                ログを投稿する
+              </button>
+              <button type="button" id="btn-cancel-log" class="hidden bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold py-2.5 px-4 rounded-xl transition-colors text-sm">
+                キャンセル
+              </button>
+            </div>
+          </form>
+        </div>
+        <!-- ログ一覧 (右側 7カラム) -->
+        <div class="lg:col-span-7 bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+          <h2 class="text-lg font-bold text-slate-800 mb-4">投稿済みの作業ログ一覧</h2>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-slate-100 text-xs font-bold text-slate-400 uppercase">
+                  <th class="py-3 px-2">日付</th>
+                  <th class="py-3 px-2">タイトル</th>
+                  <th class="py-3 px-2">写真</th>
+                  <th class="py-3 px-2 text-right">操作</th>
+                </tr>
+              </thead>
+              <tbody id="table-logs-body" class="divide-y divide-slate-50 text-sm text-slate-600">
+                <!-- JSで動的に追加 -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================== -->
+    <!-- 5. 出席確認セクション -->
+    <!-- ========================================================== -->
+    <section id="section-attendance" class="tab-content hidden">
+      <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 max-w-2xl mx-auto">
+        <h2 class="text-xl font-bold text-slate-800 mb-2">✓ 当日の出席確認</h2>
+        <p class="text-sm text-slate-500 mb-6">活動日の日付を選択して、実際に参加・活動してくれたメンバーを記録しましょう！</p>
+        
+        <div class="space-y-6">
+          <!-- 1. 日付選択 -->
+          <div>
+            <label class="text-xs font-bold text-slate-500 block mb-1">出席確認を行う活動日</label>
+            <select id="attendance-date-select" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white">
+              <option value="">-- 活動予定日を選択してください --</option>
+              <!-- JSで動的にschedulesから日付を選択肢として追加 -->
+            </select>
+          </div>
+
+          <!-- 出席チェック用リスト -->
+          <div id="attendance-list-area" class="hidden border-t pt-4">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="font-bold text-slate-800 text-base">👥 登録済みのクラスメイト一覧</h3>
+              <p class="text-xs text-slate-400">※名前をクリックしてチェックを入れる</p>
+            </div>
+            
+            <div id="attendance-checkbox-container" class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              <!-- JSでクラスメイトの名前を動的に並べます -->
+            </div>
+
+            <!-- 新しい人の名前を追加できる簡易フォーム -->
+            <div class="mt-6 border-t pt-4 flex gap-2">
+              <input type="text" id="attendance-new-name" placeholder="新しい人の名前（例: 高橋次郎）" class="flex-grow border border-slate-200 rounded-xl px-4 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <button type="button" id="btn-add-member" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-4 py-2 rounded-xl text-xs transition-colors shrink-0">
+                クラスメイト名簿に追加
+              </button>
+            </div>
+
+            <div class="border-t pt-6 mt-6">
+              <button type="button" id="btn-save-attendance" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-4 rounded-xl shadow-sm transition-all text-sm">
+                出席情報を保存する
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="bg-white border-t border-slate-100 py-6 mt-12">
+    <div class="max-w-6xl mx-auto px-4 text-center text-slate-400 text-sm">
+      &copy; 2026 クラス文化祭実行委員会. All rights reserved.
+    </div>
+  </footer>
+
+  <!-- 共通スクリプトの読み込み -->
+  <script src="data/mock-data.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/admin.js"></script>
+</body>
+</html>
