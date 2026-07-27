@@ -157,10 +157,35 @@ function renderHome() {
     `;
   }
 
-  // --- 4. お知らせの表示 ---
+  // --- 4. お知らせの表示 (Cloud Firestore からリアルタイム読み込み) ---
   const announcementsContainer = document.getElementById("home-announcements");
-  if (data.announcements && data.announcements.length > 0) {
-    announcementsContainer.innerHTML = data.announcements.map(item => {
+
+  // dbオブジェクト（Firestore）が利用可能かチェック
+  if (typeof db !== "undefined" && db) {
+    // Firestoreからリアルタイム（onSnapshot）でお知らせ一覧を取得し、日付の新しい順に表示
+    db.collection("announcements").orderBy("date", "desc").onSnapshot((snapshot) => {
+      const announcements = [];
+      snapshot.forEach((doc) => {
+        announcements.push({ id: doc.id, ...doc.data() });
+      });
+      displayAnnouncements(announcements);
+    }, (error) => {
+      console.error("Firestore announcements read error:", error);
+      // 万が一読み込みエラーが発生した場合は、既存のLocalStorageデータでフォールバック表示
+      displayAnnouncements(data.announcements || []);
+    });
+  } else {
+    // Firebaseが初期化されていない場合はLocalStorageのデータを使用
+    displayAnnouncements(data.announcements || []);
+  }
+
+// お知らせを描画する補助関数 (Firestoreからのリアルタイムデータ／LocalStorageフォールバック兼用)
+function displayAnnouncements(announcements) {
+  const announcementsContainer = document.getElementById("home-announcements");
+  if (!announcementsContainer) return;
+
+  if (announcements && announcements.length > 0) {
+    announcementsContainer.innerHTML = announcements.map(item => {
       const importantBadge = item.important 
         ? `<span class="bg-red-100 text-red-800 text-xxs font-extrabold px-2 py-0.5 rounded uppercase border border-red-200">重要</span>` 
         : "";
@@ -180,6 +205,7 @@ function renderHome() {
   } else {
     announcementsContainer.innerHTML = `<p class="text-slate-400 text-sm text-center py-8">お知らせはありません。</p>`;
   }
+}
 
   // --- 5. 必要資材の表示 ---
   const materialsContainer = document.getElementById("home-materials");

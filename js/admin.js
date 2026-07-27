@@ -2,6 +2,7 @@
 
 let currentTab = "announcements";
 let loadedImageBase64 = ""; // 一時保存用のBase64画像データ
+let loadedAnnouncements = []; // Cloud Firestoreから読み込んだお知らせのキャッシュ用
 
 // パスワード認証設定
 const ADMIN_PASS = "iin2no5";
@@ -44,6 +45,22 @@ document.addEventListener("DOMContentLoaded", () => {
   const tabParam = urlParams.get("tab");
   if (tabParam) {
     currentTab = tabParam;
+  }
+
+  // Cloud Firestoreからお知らせデータをリアルタイム(onSnapshot)に監視・同期する
+  if (typeof db !== "undefined" && db) {
+    db.collection("announcements").orderBy("date", "desc").onSnapshot((snapshot) => {
+      loadedAnnouncements = [];
+      snapshot.forEach((doc) => {
+        loadedAnnouncements.push({ id: doc.id, ...doc.data() });
+      });
+      // 現在お知らせ管理タブが開いていれば、一覧テーブルをリアルタイム再描画
+      if (currentTab === "announcements") {
+        renderAnnouncementsTable();
+      }
+    }, (error) => {
+      console.error("Firestore loadedAnnouncements onSnapshot error:", error);
+    });
   }
 
   setupTabs();
@@ -171,19 +188,22 @@ function setupEventHandlers() {
 // ==========================================================
 
 // ----------------------------------------------------------
-// 📢 A. お知らせ管理
+// 📢 A. お知らせ管理 (Cloud Firestore対応)
 // ----------------------------------------------------------
 function renderAnnouncementsTable() {
   const data = getFestivalData();
   const tbody = document.getElementById("table-announcements-body");
   tbody.innerHTML = "";
 
-  if (data.announcements.length === 0) {
+  // Firestoreに接続されている場合は Firestore から取得したキャッシュ、そうでなければ LocalStorage
+  const list = (typeof db !== "undefined" && db) ? loadedAnnouncements : (data.announcements || []);
+
+  if (list.length === 0) {
     tbody.innerHTML = `<tr><td colspan="4" class="py-4 text-center text-slate-400">登録されたお知らせはありません。</td></tr>`;
     return;
   }
 
-  data.announcements.forEach(item => {
+  list.forEach(item => {
     const tr = document.createElement("tr");
     tr.className = "border-b border-slate-50 hover:bg-slate-50/50";
     tr.innerHTML = `
@@ -209,26 +229,59 @@ function handleAnnouncementSubmit(e) {
   const content = document.getElementById("announcement-content").value;
   const important = document.getElementById("announcement-important").checked;
 
-  if (id) {
-    // 編集
-    const index = data.announcements.findIndex(item => item.id === id);
-    if (index > -1) {
-      data.announcements[index] = { id, date, title, content, important };
+  const docData = { date, title, content, important };
+
+  if (typeof db !== "undefined" && db) {
+    // --- Cloud Firestore への保存処理 ---
+    if (id) {
+      // 既存お知らせの編集（ドキュメント更新）
+      db.collection("announcements").doc(id).update(docData)
+        .then(() => {
+          resetAnnouncementForm();
+        })
+        .catch(err => {
+          console.error("Firestore update error:", err);
+          alert("お知らせの更新に失敗しました。");
+        });
+    } else {
+      // 新規お知らせの追加
+      db.collection("announcements").add(docData)
+        .then(() => {
+          resetAnnouncementForm();
+        })
+        .catch(err => {
+          console.error("Firestore add error:", err);
+          alert("お知らせの登録に失敗しました。");
+        });
     }
   } else {
-    // 新規登録
-    const newId = "a_" + Date.now();
-    data.announcements.unshift({ id: newId, date, title, content, important });
+    // --- ローカルフォールバック処理 (Firestore未接続時) ---
+    if (id) {
+      const index = data.announcements.findIndex(item => item.id === id);
+      if (index > -1) {
+        data.announcements[index] = { id, ...docData };
+      }
+    } else {
+      const newId = "a_" + Date.now();
+      data.announcements.unshift({ id: newId, ...docData });
+    }
+    saveFestivalData(data);
+    resetAnnouncementForm();
+    renderAnnouncementsTable();
   }
-
-  saveFestivalData(data);
-  resetAnnouncementForm();
-  renderAnnouncementsTable();
 }
 
 window.editAnnouncement = function(id) {
   const data = getFestivalData();
-  const item = data.announcements.find(a => a.id === id);
+  
+  // Firestore キャッシュまたは LocalStorage から該当データを検索
+  let item;
+  if (typeof db !== "undefined" && db) {
+    item = loadedAnnouncements.find(a => a.id === id);
+  } else {
+    item = data.announcements.find(a => a.id === id);
+  }
+
   if (!item) return;
 
   document.getElementById("announcement-id").value = item.id;
@@ -244,10 +297,21 @@ window.editAnnouncement = function(id) {
 
 window.deleteAnnouncement = function(id) {
   if (!confirm("お知らせを削除してもよろしいですか？")) return;
-  const data = getFestivalData();
-  data.announcements = data.announcements.filter(item => item.id !== id);
-  saveFestivalData(data);
-  renderAnnouncementsTable();
+
+  if (typeof db !== "undefined" && db) {
+    // --- Cloud Firestore からの削除処理 ---
+    db.collection("announcements").doc(id).delete()
+      .catch(err => {
+        console.error("Firestore delete error:", err);
+        alert("お知らせの削除に失敗しました。");
+      });
+  } else {
+    // --- ローカルフォールバック処理 ---
+    const data = getFestivalData();
+    data.announcements = data.announcements.filter(item => item.id !== id);
+    saveFestivalData(data);
+    renderAnnouncementsTable();
+  }
 };
 
 function resetAnnouncementForm() {

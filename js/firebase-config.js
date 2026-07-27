@@ -1,12 +1,14 @@
 // Firebase Configuration (文化祭委員で取得したFirebase設定をここに貼り付けます)
 const firebaseConfig = {
-  apiKey: "YOUR_API_KEY",
-  authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
-  projectId: "YOUR_PROJECT_ID",
-  storageBucket: "YOUR_PROJECT_ID.appspot.com",
-  messagingSenderId: "YOUR_SENDER_ID",
-  appId: "YOUR_APP_ID"
+  apiKey: "AIzaSyB4AU3jN1T8S7uqCkvpL_iyFgb49r4LUdY",
+  authDomain: "festival-manager-46a3e.firebaseapp.com",
+  projectId: "festival-manager-46a3e",
+  storageBucket: "festival-manager-46a3e.firebasestorage.app",
+  messagingSenderId: "960752232029",
+  appId: "1:960752232029:web:462ee3043f959712908fb4",
+  measurementId: "G-6EF4VM0Q3Y"
 };
+
 
 // Initialize Firebase & Firestore
 let db;
