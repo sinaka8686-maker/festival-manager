@@ -1,16 +1,37 @@
-// スケジュール画面の制御JavaScript
+// スケジュール画面の制御JavaScript (Cloud Firestore リアルタイム同期対応)
 
 let currentYear = 2026;
 let currentMonth = 6; // 0=1月, 6=7月 (モックデータが2026年7月中心のため)
 let selectedScheduleId = null;
+let loadedSchedules = []; // Cloud Firestore から取得したスケジュール（活動予定）のキャッシュ用
 
 // ページ読み込み時の処理
 document.addEventListener("DOMContentLoaded", () => {
   // 共通ヘッダーの挿入
   insertCommonHeader("schedule");
 
-  // 初回カレンダー描画
-  renderCalendar();
+  // Cloud Firestore からスケジュールデータをリアルタイム(onSnapshot)に監視・同期する
+  if (typeof db !== "undefined" && db) {
+    db.collection("schedules").onSnapshot((snapshot) => {
+      loadedSchedules = [];
+      snapshot.forEach((doc) => {
+        loadedSchedules.push({ id: doc.id, ...doc.data() });
+      });
+      // データの更新があったら、カレンダーを再描画
+      renderCalendar();
+    }, (error) => {
+      console.error("Firestore schedules onSnapshot error:", error);
+      // エラー時はフォールバックとしてLocalStorageを使用
+      const data = getFestivalData();
+      loadedSchedules = data.schedules || [];
+      renderCalendar();
+    });
+  } else {
+    // Firebase未接続時はLocalStorage
+    const data = getFestivalData();
+    loadedSchedules = data.schedules || [];
+    renderCalendar();
+  }
 
   // 前月・翌月ボタンのイベント
   document.getElementById("prev-month").addEventListener("click", () => {
@@ -43,9 +64,7 @@ function changeMonth(offset) {
 
 // カレンダーを描画する
 function renderCalendar() {
-  const data = getFestivalData();
-  const schedules = data.schedules;
-  const currentUser = getCurrentUser();
+  const currentUser = getCurrentUser(); // 現在設定されているユーザー（出席番号／名前）
 
   // 月・年の表示を更新
   document.getElementById("calendar-month-year").textContent = `${currentYear}年 ${currentMonth + 1}月`;
@@ -73,15 +92,15 @@ function renderCalendar() {
     dateButton.className = "p-3 rounded-xl font-semibold relative text-sm hover:bg-slate-100 transition-colors flex flex-col items-center justify-center h-12 w-full focus:outline-none";
     dateButton.innerText = date;
 
-    // この日のスケジュールがあるか検索
-    const schedule = schedules.find(s => s.date === dateString);
+    // この日のスケジュールがあるか、Firestoreキャッシュから検索
+    const schedule = loadedSchedules.find(s => s.date === dateString);
 
     if (schedule) {
       // 予定がある日は青枠＆薄い青背景
       dateButton.classList.add("bg-blue-50", "border", "border-blue-300", "text-blue-800", "hover:bg-blue-100");
 
-      // 自分が参加予定かどうか
-      const isAttending = currentUser && schedule.attendees.includes(currentUser);
+      // 自分が参加予定かどうか（出席番号または登録名が配列に含まれているか）
+      const isAttending = currentUser && schedule.attendees && schedule.attendees.includes(currentUser);
       if (isAttending) {
         // 参加予定ならインジケーター（緑の丸）を表示
         const dot = document.createElement("span");
@@ -116,9 +135,10 @@ function renderCalendar() {
 // 予定を選択して詳細エリアを表示する
 function selectSchedule(id) {
   selectedScheduleId = id;
-  const data = getFestivalData();
-  const schedule = data.schedules.find(s => s.id === id);
   const currentUser = getCurrentUser();
+
+  // Firestoreキャッシュから該当するスケジュールを検索
+  const schedule = loadedSchedules.find(s => s.id === id);
 
   if (!schedule) {
     showPlaceholder();
@@ -131,7 +151,6 @@ function selectSchedule(id) {
   detailContent.classList.remove("hidden");
 
   // 各テキストをセット
-  // 日付のフォーマットを見やすく (例: 2026年07月20日)
   const [year, month, day] = schedule.date.split("-");
   document.getElementById("detail-date").textContent = `${year}年${month}月${day}日`;
   document.getElementById("detail-title").textContent = schedule.title;
@@ -139,7 +158,8 @@ function selectSchedule(id) {
   document.getElementById("detail-description").textContent = schedule.description;
   document.getElementById("detail-target-count").textContent = schedule.targetAttendees;
   
-  const currentCount = schedule.attendees.length;
+  const attendeesList = schedule.attendees || [];
+  const currentCount = attendeesList.length;
   document.getElementById("detail-current-count").textContent = currentCount;
 
   // 進捗率の計算とゲージ更新
@@ -154,23 +174,23 @@ function selectSchedule(id) {
     progressBar.className = "bg-blue-600 h-2 rounded-full transition-all duration-300";
   }
 
-  // 参加者バッジの生成
+  // 参加者バッジの生成 (出席番号ごと・名前ごとにバッジを並べる)
   const attendeesContainer = document.getElementById("detail-attendees");
   attendeesContainer.innerHTML = "";
 
-  if (schedule.attendees.length === 0) {
+  if (attendeesList.length === 0) {
     attendeesContainer.innerHTML = `<span class="text-sm text-slate-400 italic">まだ参加登録はありません。最初の参加者になろう！</span>`;
   } else {
-    schedule.attendees.forEach(name => {
+    attendeesList.forEach(userKey => {
       const badge = document.createElement("span");
       badge.className = "inline-flex items-center gap-1 bg-slate-100 text-slate-700 text-sm font-medium px-2.5 py-1 rounded-full border border-slate-200";
       
-      // 自分の場合は目立たせる
-      if (currentUser && name === currentUser) {
+      // 自分の場合は緑色の目立つバッジ
+      if (currentUser && userKey === currentUser) {
         badge.className = "inline-flex items-center gap-1 bg-green-100 text-green-800 text-sm font-semibold px-2.5 py-1 rounded-full border border-green-300";
-        badge.innerHTML = `👤 ${name} (あなた)`;
+        badge.innerHTML = `👤 ${userKey} (あなた)`;
       } else {
-        badge.innerHTML = `👤 ${name}`;
+        badge.innerHTML = `👤 ${userKey}`;
       }
       
       attendeesContainer.appendChild(badge);
@@ -183,12 +203,12 @@ function selectSchedule(id) {
 
   if (!currentUser) {
     // ユーザー名が未設定の場合
-    btn.innerText = "名前を設定して参加する";
+    btn.innerText = "名前/出席番号を設定して参加する";
     btn.className = "w-full py-3 px-4 rounded-xl font-bold text-white shadow-sm bg-slate-400 hover:bg-slate-500 transition-all duration-200";
     warning.classList.remove("hidden");
   } else {
     warning.classList.add("hidden");
-    const isAttending = schedule.attendees.includes(currentUser);
+    const isAttending = attendeesList.includes(currentUser);
     
     if (isAttending) {
       // すうちに参加している場合 -> キャンセルボタン
@@ -208,14 +228,13 @@ function showPlaceholder() {
   document.getElementById("detail-content").classList.add("hidden");
 }
 
-// 参加登録・キャンセルの切り替え処理
+// 参加登録・キャンセルの切り替え処理 (Cloud Firestore 書き込み)
 function handleAttendanceToggle() {
-  const currentUser = getCurrentUser();
+  const currentUser = getCurrentUser(); // 現在のログインユーザー（出席番号など）
 
   if (!currentUser) {
     // ユーザー名が未設定なら設定を促す
     if (ensureUserIsSet()) {
-      // 設定されたらそのまま選択中のスケジュールを再読み込みしてトグル処理へ
       renderCalendar();
     }
     return;
@@ -223,21 +242,40 @@ function handleAttendanceToggle() {
 
   if (!selectedScheduleId) return;
 
-  const data = getFestivalData();
-  const schedule = data.schedules.find(s => s.id === selectedScheduleId);
-
+  // 対象スケジュールを検索
+  const schedule = loadedSchedules.find(s => s.id === selectedScheduleId);
   if (!schedule) return;
 
-  const index = schedule.attendees.indexOf(currentUser);
+  const currentAttendees = schedule.attendees || [];
+  const index = currentAttendees.indexOf(currentUser);
+  
+  let newAttendees = [...currentAttendees];
   if (index > -1) {
-    // すうちに参加している ➔ 削除（キャンセル）
-    schedule.attendees.splice(index, 1);
+    // 登録済みなら削除（キャンセル）
+    newAttendees.splice(index, 1);
   } else {
-    // 参加していない ➔ 追加
-    schedule.attendees.push(currentUser);
+    // 未登録なら出席番号（名前）を追加
+    newAttendees.push(currentUser);
   }
 
-  // データを保存してカレンダー（詳細を含む）を再描画
-  saveFestivalData(data);
-  renderCalendar();
+  if (typeof db !== "undefined" && db) {
+    // --- Cloud Firestore への保存処理 ---
+    db.collection("schedules").doc(selectedScheduleId).update({
+      attendees: newAttendees
+    })
+    .catch(err => {
+      console.error("Firestore attendees update error:", err);
+      alert("参加予定の登録に失敗しました。");
+    });
+  } else {
+    // --- LocalStorageフォールバック ---
+    const data = getFestivalData();
+    const localShed = data.schedules.find(s => s.id === selectedScheduleId);
+    if (localShed) {
+      localShed.attendees = newAttendees;
+      saveFestivalData(data);
+    }
+    // 描画更新
+    renderCalendar();
+  }
 }

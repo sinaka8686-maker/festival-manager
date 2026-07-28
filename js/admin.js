@@ -618,7 +618,7 @@ function resetLogForm() {
 }
 
 // ----------------------------------------------------------
-// ✓ E. 出席確認
+// ✓ E. 出席確認 (Cloud Firestoreスケジュール連携)
 // ----------------------------------------------------------
 function renderAttendanceSection() {
   const data = getFestivalData();
@@ -627,8 +627,11 @@ function renderAttendanceSection() {
   // セレクトボックスの初期化（日付選択肢）
   select.innerHTML = `<option value="">-- 活動予定日を選択してください --</option>`;
   
+  // Firestoreに接続されている場合は Firestore から取得したキャッシュ、そうでなければ LocalStorage
+  const schedulesList = (typeof db !== "undefined" && db) ? loadedSchedules : (data.schedules || []);
+
   // 日付順にソートして追加
-  const sortedSchedules = [...data.schedules].sort((a, b) => a.date.localeCompare(b.date));
+  const sortedSchedules = [...schedulesList].sort((a, b) => a.date.localeCompare(b.date));
   
   sortedSchedules.forEach(shed => {
     const opt = document.createElement("option");
