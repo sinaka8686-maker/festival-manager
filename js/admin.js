@@ -3,6 +3,7 @@
 let currentTab = "announcements";
 let loadedImageBase64 = ""; // 一時保存用のBase64画像データ
 let loadedAnnouncements = []; // Cloud Firestoreから読み込んだお知らせのキャッシュ用
+let loadedSchedules = []; // Cloud Firestoreから読み込んだスケジュールのキャッシュ用
 
 // パスワード認証設定
 const ADMIN_PASS = "iin2no5";
@@ -60,6 +61,24 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     }, (error) => {
       console.error("Firestore loadedAnnouncements onSnapshot error:", error);
+    });
+
+    // Cloud Firestoreからスケジュールデータをリアルタイム(onSnapshot)に監視・同期する
+    db.collection("schedules").onSnapshot((snapshot) => {
+      loadedSchedules = [];
+      snapshot.forEach((doc) => {
+        loadedSchedules.push({ id: doc.id, ...doc.data() });
+      });
+      // 現在スケジュール管理タブが開いていれば、活動予定一覧テーブルをリアルタイム再描画
+      if (currentTab === "schedules") {
+        renderSchedulesTable();
+      }
+      // 出席確認タブが開いていれば、活動予定日セレクトボックスを更新
+      if (currentTab === "attendance") {
+        renderAttendanceSection();
+      }
+    }, (error) => {
+      console.error("Firestore loadedSchedules onSnapshot error:", error);
     });
   }
 
@@ -323,28 +342,32 @@ function resetAnnouncementForm() {
 }
 
 // ----------------------------------------------------------
-// 📅 B. 活動日（スケジュール）管理
+// 📅 B. 活動日（スケジュール）管理 (Cloud Firestore対応)
 // ----------------------------------------------------------
 function renderSchedulesTable() {
   const data = getFestivalData();
   const tbody = document.getElementById("table-schedules-body");
   tbody.innerHTML = "";
 
-  if (data.schedules.length === 0) {
+  // Firestoreに接続されている場合は Firestore から取得したキャッシュ、そうでなければ LocalStorage
+  const list = (typeof db !== "undefined" && db) ? loadedSchedules : (data.schedules || []);
+
+  if (list.length === 0) {
     tbody.innerHTML = `<tr><td colspan="5" class="py-4 text-center text-slate-400">登録された活動予定はありません。</td></tr>`;
     return;
   }
 
-  const sorted = [...data.schedules].sort((a, b) => a.date.localeCompare(b.date));
+  const sorted = [...list].sort((a, b) => a.date.localeCompare(b.date));
 
   sorted.forEach(item => {
+    const attendeesCount = item.attendees ? item.attendees.length : 0;
     const tr = document.createElement("tr");
     tr.className = "border-b border-slate-50 hover:bg-slate-50/50";
     tr.innerHTML = `
       <td class="py-3 px-2 font-medium">${item.date}</td>
       <td class="py-3 px-2 font-semibold text-slate-800">${item.title}</td>
       <td class="py-3 px-2 text-xs text-slate-500">${item.time}</td>
-      <td class="py-3 px-2">${item.attendees.length} / ${item.targetAttendees}人</td>
+      <td class="py-3 px-2">${attendeesCount} / ${item.targetAttendees}人</td>
       <td class="py-3 px-2 text-right">
         <button onclick="editSchedule('${item.id}')" class="text-blue-600 hover:text-blue-800 font-bold mr-3 text-xs">編集</button>
         <button onclick="deleteSchedule('${item.id}')" class="text-rose-500 hover:text-rose-700 font-bold text-xs">削除</button>
@@ -356,6 +379,8 @@ function renderSchedulesTable() {
 
 function handleScheduleSubmit(e) {
   e.preventDefault();
+  console.log("【調査ログ】活動日登録フォームのサブミットボタンが押されました！");
+
   const data = getFestivalData();
 
   const id = document.getElementById("schedule-id").value;
@@ -365,27 +390,70 @@ function handleScheduleSubmit(e) {
   const description = document.getElementById("schedule-description").value;
   const targetAttendees = parseInt(document.getElementById("schedule-target").value);
 
-  if (id) {
-    const index = data.schedules.findIndex(item => item.id === id);
-    if (index > -1) {
-      // 編集（既存の参加者配列は引き継ぐ）
-      const existingAttendees = data.schedules[index].attendees || [];
-      data.schedules[index] = { id, date, title, time, description, targetAttendees, attendees: existingAttendees };
+  console.log("【調査ログ】取得したフォームデータ:", { id, date, title, time, description, targetAttendees });
+
+  const docData = { date, title, time, description, targetAttendees };
+
+  if (typeof db !== "undefined" && db) {
+    // --- Cloud Firestore への保存処理 ---
+    if (id) {
+      console.log(`【調査ログ】既存活動予定の「編集」処理を実行します。対象ID: ${id}`);
+      // 既存の参加者は引き継ぐ
+      const item = loadedSchedules.find(s => s.id === id);
+      const existingAttendees = item ? (item.attendees || []) : [];
+      
+      db.collection("schedules").doc(id).update({ ...docData, attendees: existingAttendees })
+        .then(() => {
+          console.log("Schedule saved to Firestore");
+          resetScheduleForm();
+        })
+        .catch(err => {
+          console.error("Firestore schedules update error:", err);
+          alert("活動日の更新に失敗しました。");
+        });
+    } else {
+      console.log("【調査ログ】新規活動予定の「追加」処理を実行します。");
+      db.collection("schedules").add({ ...docData, attendees: [] })
+        .then((docRef) => {
+          console.log("Schedule saved to Firestore");
+          console.log("作成されたドキュメントID:", docRef.id);
+          resetScheduleForm();
+        })
+        .catch(err => {
+          console.error("Firestore schedules add error:", err);
+          alert("活動日の登録に失敗しました。");
+        });
     }
   } else {
-    // 新規
-    const newId = "s_" + Date.now();
-    data.schedules.push({ id: newId, date, title, time, description, targetAttendees, attendees: [] });
+    // --- ローカルフォールバック処理 (Firestore未接続時) ---
+    console.log("【調査ログ】db が定義されていない、または無効なため、ローカルフォールバック処理を実行します。");
+    if (id) {
+      const index = data.schedules.findIndex(item => item.id === id);
+      if (index > -1) {
+        const existingAttendees = data.schedules[index].attendees || [];
+        data.schedules[index] = { id, ...docData, attendees: existingAttendees };
+      }
+    } else {
+      const newId = "s_" + Date.now();
+      data.schedules.push({ id: newId, ...docData, attendees: [] });
+    }
+    saveFestivalData(data);
+    resetScheduleForm();
+    renderSchedulesTable();
   }
-
-  saveFestivalData(data);
-  resetScheduleForm();
-  renderSchedulesTable();
 }
 
 window.editSchedule = function(id) {
   const data = getFestivalData();
-  const item = data.schedules.find(s => s.id === id);
+  
+  // Firestore キャッシュまたは LocalStorage から該当データを検索
+  let item;
+  if (typeof db !== "undefined" && db) {
+    item = loadedSchedules.find(s => s.id === id);
+  } else {
+    item = data.schedules.find(s => s.id === id);
+  }
+
   if (!item) return;
 
   document.getElementById("schedule-id").value = item.id;
@@ -402,10 +470,21 @@ window.editSchedule = function(id) {
 
 window.deleteSchedule = function(id) {
   if (!confirm("活動日を削除すると、紐づくクラスメイトの参加予定データも削除されます。よろしいですか？")) return;
-  const data = getFestivalData();
-  data.schedules = data.schedules.filter(item => item.id !== id);
-  saveFestivalData(data);
-  renderSchedulesTable();
+
+  if (typeof db !== "undefined" && db) {
+    // --- Cloud Firestore からの削除処理 ---
+    db.collection("schedules").doc(id).delete()
+      .catch(err => {
+        console.error("Firestore schedules delete error:", err);
+        alert("活動日の削除に失敗しました。");
+      });
+  } else {
+    // --- ローカルフォールバック処理 ---
+    const data = getFestivalData();
+    data.schedules = data.schedules.filter(item => item.id !== id);
+    saveFestivalData(data);
+    renderSchedulesTable();
+  }
 };
 
 function resetScheduleForm() {
